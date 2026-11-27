@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}About | TruthCheck{% endblock %}
+
+{% block content %}
+<section class="card content-card">
+    <h1>About TruthCheck</h1>
+    <p class="lead-text">
+        An academic 3rd-year Computer Science mini project demonstrating how Natural Language Processing and machine learning can assist in identifying potential misinformation.
+    </p>
+
+    <div class="about-block">
+        <h2>Problem Statement</h2>
+        <p>
+            Misleading and fabricated news stories spread rapidly online across social media and messaging platforms. Because everyday readers rarely have time to verify every claim manually, a lightweight automated screening tool can help flag suspicious articles that deserve closer fact-checking.
+        </p>
+    </div>
+
+    <div class="about-block">
+        <h2>How It Works</h2>
+        <p>
+            TruthCheck uses a two-stage machine learning pipeline built on <strong>TF-IDF</strong> and <strong>Logistic Regression</strong>:
+        </p>
+        <ul class="plain-list">
+            <li>
+                <strong>Text Cleaning:</strong> The input is stripped of news-agency datelines (such as <code>(Reuters)</code>), URLs, numbers, punctuation, and common stopwords (like <em>the</em>, <em>is</em>, <em>and</em>), then converted to lowercase.
+            </li>
+            <li>
+                <strong>TF-IDF Vectorizer:</strong> Converts the cleaned words and two-word phrases into numbers by measuring how frequently a term appears in an article while down-weighting terms that appear everywhere across the dataset.
+            </li>
+            <li>
+                <strong>Logistic Regression Classifier:</strong> Learns which word patterns are more typical of real journalism versus fake news and outputs a <strong>Real</strong> or <strong>Fake</strong> label along with a probability-based confidence score.
+            </li>
+        </ul>
+    </div>
+
+    <div class="about-block">
+        <h2>Dataset</h2>
+        <p>
+            The classifier is trained on the Kaggle <em>Fake and Real News Dataset</em> (<code>Fake.csv</code> and <code>True.csv</code>), combining each article's headline and body text, removing source-leakage tags, and splitting 80% for training and 20% for testing.
+        </p>
+    </div>
+
+    <div class="about-block">
+        <h2>Technology Used</h2>
+        <ul class="plain-list">
+            <li><strong>Backend:</strong> Python, Flask, SQLite, Werkzeug (PBKDF2 password hashing &amp; sessions)</li>
+            <li><strong>Machine Learning:</strong> scikit-learn (<code>TfidfVectorizer</code>, <code>LogisticRegression</code>), pandas, joblib</li>
+            <li><strong>Frontend:</strong> Semantic HTML5, clean CSS3, vanilla JavaScript (<code>fetch</code> API)</li>
+        </ul>
+    </div>
+
+    <div class="about-block">
+        <h2>Limitations</h2>
+        <ul class="plain-list">
+            <li>Works best on English news-style articles similar in structure to the training dataset.</li>
+            <li>Can be wrong on very short headlines, opinion pieces, or satirical content.</li>
+            <li>Evaluates writing patterns rather than verifying facts against live databases or external evidence, so it is <strong>not a replacement for human fact-checking</strong>.</li>
+        </ul>
+    </div>
+
+    <div class="about-block" id="contact">
+        <h2>Contact</h2>
+        <p>
+            Developed as a 3rd-year Computer Science &amp; Engineering Mini Project.<br>
+            Department of Computer Science &amp; Engineering, ABC Institute of Technology<br>
+            Email: <a href="mailto:truthcheck.project@example.edu">truthcheck.project@example.edu</a>
+        </p>
+    </div>
+</section>
+{% endblock %}

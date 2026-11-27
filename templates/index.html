@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Home | TruthCheck{% endblock %}
+
+{% block content %}
+<section class="card hero-card">
+    <h1>TruthCheck &ndash; Fake News Detector</h1>
+    <p class="lead-text">
+        A machine learning web application that helps verify whether a news headline or article is likely Real or Fake using natural language processing.
+    </p>
+    <p class="hero-description">
+        Paste any news headline or article body to analyze its writing patterns and receive a clear prediction with a confidence score.
+    </p>
+    <div class="hero-actions">
+        <a href="{{ url_for('detect') }}" class="btn btn-primary">Check News Now</a>
+        <a href="{{ url_for('about') }}" class="btn btn-secondary">Learn How It Works</a>
+    </div>
+</section>
+
+<section class="steps-section">
+    <h2 class="section-title">How It Works</h2>
+    <div class="steps-grid">
+        <div class="card step-card">
+            <span class="step-number">Step 1</span>
+            <h3>Submit News Text</h3>
+            <p>Sign in to your account and paste a news headline or full article into the analyzer.</p>
+        </div>
+        <div class="card step-card">
+            <span class="step-number">Step 2</span>
+            <h3>TF-IDF &amp; ML Analysis</h3>
+            <p>The text is cleaned, converted into numerical word-importance features using TF-IDF, and evaluated by our trained classifier.</p>
+        </div>
+        <div class="card step-card">
+            <span class="step-number">Step 3</span>
+            <h3>View Result &amp; History</h3>
+            <p>Get an immediate Real or Fake classification with a confidence percentage, saved automatically to your history.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}

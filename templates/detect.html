@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Detect | TruthCheck{% endblock %}
+
+{% block content %}
+<section class="card content-card">
+    <h1>Fake News Detector</h1>
+    <p class="lead-text">
+        Paste a news article, upload a news screenshot, or enter a public article URL to analyze whether it resembles Real or Fake news.
+    </p>
+
+    {% if not model_ready %}
+        <div class="alert alert-error">
+            The trained model files (<code>model/model.pkl</code> and <code>model/vectorizer.pkl</code>) are not loaded yet.
+            Please run <code>python train_model.py</code> and restart the Flask server.
+        </div>
+    {% endif %}
+
+    <div id="detectError" class="alert alert-error" hidden></div>
+
+    <div class="lang-select-row">
+        <label for="languageSelect">Article Language:</label>
+        <select id="languageSelect" name="language" class="form-control lang-select-control">
+            <option value="auto" selected>Auto-detect</option>
+            <option value="en">English</option>
+            <option value="ta">Tamil</option>
+            <option value="hi">Hindi</option>
+            <option value="te">Telugu</option>
+            <option value="ml">Malayalam</option>
+            <option value="kn">Kannada</option>
+            <option value="bn">Bengali</option>
+            <option value="ko">Korean</option>
+            <option value="fr">French</option>
+            <option value="es">Spanish</option>
+        </select>
+    </div>
+
+    <form id="predictForm" novalidate>
+        <div class="form-group">
+            <label for="newsText">News Headline or Article Text</label>
+            <textarea
+                id="newsText"
+                name="text"
+                rows="8"
+                class="form-control"
+                placeholder="Paste at least 20 words of a news article (English or supported non-English languages)..."
+                required
+            ></textarea>
+        </div>
+
+        <div class="button-row">
+            <button type="submit" id="analyzeBtn" class="btn btn-primary">Analyze</button>
+            <button type="button" id="clearBtn" class="btn btn-secondary">Clear</button>
+            <span id="analyzingStatus" class="analyzing-text" hidden>Analyzing...</span>
+        </div>
+    </form>
+
+    <div class="detect-subtools">
+        <form id="imageForm" class="subtool-form" enctype="multipart/form-data" novalidate>
+            <div class="form-group">
+                <label for="newsImage">Or Upload News Screenshot / Image (PNG, JPG, WEBP, max 5 MB)</label>
+                <input
+                    type="file"
+                    id="newsImage"
+                    name="image"
+                    class="form-control"
+                    accept=".png,.jpg,.jpeg,.webp"
+                >
+            </div>
+            <div class="button-row">
+                <button type="submit" id="analyzeImageBtn" class="btn btn-primary">Analyze Image</button>
+                <span id="analyzingImageStatus" class="analyzing-text" hidden>Extracting text &amp; analyzing...</span>
+            </div>
+        </form>
+
+        <form id="urlForm" class="subtool-form" novalidate>
+            <div class="form-group">
+                <label for="newsUrl">Or Analyze Public Article URL (http/https)</label>
+                <input
+                    type="url"
+                    id="newsUrl"
+                    name="url"
+                    class="form-control"
+                    placeholder="https://example.com/news-article"
+                >
+            </div>
+            <div class="button-row">
+                <button type="submit" id="analyzeUrlBtn" class="btn btn-primary">Analyze URL</button>
+                <span id="analyzingUrlStatus" class="analyzing-text" hidden>Fetching &amp; analyzing...</span>
+            </div>
+        </form>
+    </div>
+
+    <div id="resultBox" class="result-box" hidden>
+        <div class="result-header">
+            <span class="result-title">Prediction:</span>
+            <span id="resultLabel"></span>
+        </div>
+        <p class="result-confidence">
+            Confidence: <strong id="resultConfidence"></strong>
+        </p>
+        <p class="result-meta">
+            Detected Language: <strong id="resultLanguage"></strong>
+        </p>
+        <p id="resultTranslationLine" class="result-meta" hidden></p>
+
+        <div id="resultTranslationNotice" class="result-translation-notice" hidden>
+            This result is based on machine translation and a model trained on English news. It may contain errors. Please verify with trusted sources.
+        </div>
+
+        <div id="resultWarningsBox" class="result-warnings" hidden>
+            <strong>Notes:</strong>
+            <ul id="resultWarningsList"></ul>
+        </div>
+
+        <details id="resultTextDetails" class="result-details" hidden>
+            <summary id="resultTextSummary">View Original &amp; Translated Text</summary>
+            <div id="resultOriginalBox" class="result-text-block" hidden>
+                <strong>Original Article Text:</strong>
+                <p id="resultOriginalText" class="result-snippet"></p>
+            </div>
+            <div id="resultTranslatedBox" class="result-text-block" hidden>
+                <strong>Translated English Text:</strong>
+                <p id="resultTranslatedText" class="result-snippet"></p>
+            </div>
+        </details>
+
+        <p id="resultStandardNote" class="result-note">
+            This is a prediction by a machine learning model, not a confirmed fact. Verify with trusted sources.
+        </p>
+    </div>
+</section>
+{% endblock %}

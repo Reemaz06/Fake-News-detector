@@ -1,0 +1,13 @@
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+venv/
+.venv/
+.env
+
+# Large Kaggle dataset CSVs (place locally in data/ to retrain)
+data/*.csv
+
+# Local SQLite database (auto-created at runtime)
+truthcheck.db
