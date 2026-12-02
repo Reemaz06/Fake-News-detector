@@ -1,71 +1,118 @@
 {% extends "base.html" %}
 
-{% block title %}About | TruthCheck{% endblock %}
+{% block title %}About | TruthCheck AI{% endblock %}
 
 {% block content %}
-<section class="card content-card">
-    <h1>About TruthCheck</h1>
-    <p class="lead-text">
-        An academic 3rd-year Computer Science mini project demonstrating how Natural Language Processing and machine learning can assist in identifying potential misinformation.
-    </p>
-
-    <div class="about-block">
-        <h2>Problem Statement</h2>
-        <p>
-            Misleading and fabricated news stories spread rapidly online across social media and messaging platforms. Because everyday readers rarely have time to verify every claim manually, a lightweight automated screening tool can help flag suspicious articles that deserve closer fact-checking.
+<article class="about-shell">
+    <!-- 1. About TruthCheck AI -->
+    <section class="about-hero-card">
+        <span class="hero-eyebrow">ABOUT TRUTHCHECK AI</span>
+        <h1>About TruthCheck AI</h1>
+        <p class="about-lead">
+            TruthCheck AI is an AI-powered news credibility analysis platform that helps users evaluate news content using machine learning. Users can submit news text or supported content to receive a prediction and credibility insights.
         </p>
-    </div>
+        <div class="about-stat-pills" aria-label="Supported input methods">
+            <span class="about-pill">News Text</span>
+            <span class="about-pill">Image Upload</span>
+            <span class="about-pill">Article URL</span>
+            <span class="about-pill">Document File</span>
+        </div>
+    </section>
 
-    <div class="about-block">
-        <h2>How It Works</h2>
+    <!-- 2. Project Overview -->
+    <section class="about-card">
+        <h2>
+            <span class="about-heading-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
+                    <path d="M12 11V16M12 8H12.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </span>
+            <span>Project Overview</span>
+        </h2>
         <p>
-            TruthCheck uses a two-stage machine learning pipeline built on <strong>TF-IDF</strong> and <strong>Logistic Regression</strong>:
+            TruthCheck AI gives readers a clear, accessible way to screen news headlines and articles before trusting or sharing them. Users can paste article text, upload news screenshots, submit public article links, or upload documents across supported languages in one streamlined workspace.
         </p>
-        <ul class="plain-list">
-            <li>
-                <strong>Text Cleaning:</strong> The input is stripped of news-agency datelines (such as <code>(Reuters)</code>), URLs, numbers, punctuation, and common stopwords (like <em>the</em>, <em>is</em>, <em>and</em>), then converted to lowercase.
+        <p>
+            Using supervised machine learning, the platform examines linguistic structure and word patterns learned during training to flag whether submitted content aligns more closely with credible reporting or potentially misleading news, alongside confidence scores, detected language, and optional PDF reports.
+        </p>
+    </section>
+
+    <!-- 3. How It Works -->
+    <section class="about-card">
+        <h2>
+            <span class="about-heading-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 6H20M4 12H14M4 18H10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </span>
+            <span>How It Works</span>
+        </h2>
+        <ol class="pipeline-list">
+            <li class="pipeline-item">
+                <div class="pipeline-item-top">
+                    <span class="step-icon-box step-icon-blue" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M14 3H7C5.9 3 5 3.9 5 5V19C5 20.1 5.9 21 7 21H17C18.1 21 19 20.1 19 19V8L14 3Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+                            <path d="M14 3V8H19M9 13H15M9 17H13" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                    <span class="step-number step-number-blue">01</span>
+                </div>
+                <strong>Submit News</strong>
+                <p>
+                    Users can submit supported news content through text, image screenshots, public article URLs, or uploaded documents (TXT, PDF, DOCX, MD, or CSV), with automatic or manual language selection.
+                </p>
             </li>
-            <li>
-                <strong>TF-IDF Vectorizer:</strong> Converts the cleaned words and two-word phrases into numbers by measuring how frequently a term appears in an article while down-weighting terms that appear everywhere across the dataset.
+
+            <li class="pipeline-item">
+                <div class="pipeline-item-top">
+                    <span class="step-icon-box step-icon-navy" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M9.5 4.5C7.6 4.5 6 6.1 6 8C4.9 8.4 4 9.5 4 10.8C4 11.7 4.4 12.6 5.1 13.1C4.7 13.8 4.5 14.6 4.7 15.5C5 17 6.3 18.1 7.8 18.2C8.3 19.3 9.4 20 10.6 20C11.4 20 12 19.4 12 18.6V6.2C12 5.2 10.9 4.5 9.5 4.5Z" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/>
+                            <path d="M14.5 4.5C16.4 4.5 18 6.1 18 8C19.1 8.4 20 9.5 20 10.8C20 11.7 19.6 12.6 18.9 13.1C19.3 13.8 19.5 14.6 19.3 15.5C19 17 17.7 18.1 16.2 18.2C15.7 19.3 14.6 20 13.4 20C12.6 20 12 19.4 12 18.6V6.2C12 5.2 13.1 4.5 14.5 4.5Z" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"/>
+                            <path d="M8.5 9.5H10M8.5 13.5H10M14 9.5H15.5M14 13.5H15.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                    <span class="step-number step-number-navy">02</span>
+                </div>
+                <strong>Machine Learning Analysis</strong>
+                <p>
+                    The system extracts and processes the submitted text, detects its language, translates supported non-English content into English when required, and analyzes it using the trained machine learning model.
+                </p>
             </li>
-            <li>
-                <strong>Logistic Regression Classifier:</strong> Learns which word patterns are more typical of real journalism versus fake news and outputs a <strong>Real</strong> or <strong>Fake</strong> label along with a probability-based confidence score.
+
+            <li class="pipeline-item">
+                <div class="pipeline-item-top">
+                    <span class="step-icon-box step-icon-green" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 3L4.5 6.2V11.6C4.5 16.5 7.7 20.4 12 21.8C16.3 20.4 19.5 16.5 19.5 11.6V6.2L12 3Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+                            <path d="M8.8 12.3L11.1 14.6L15.4 10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <span class="step-number step-number-green">03</span>
+                </div>
+                <strong>View Your Results</strong>
+                <p>
+                    Users can view the Real or Fake prediction, confidence percentage, detected language, URL source metadata when available, saved history records, and download a PDF report.
+                </p>
             </li>
-        </ul>
-    </div>
+        </ol>
+    </section>
 
-    <div class="about-block">
-        <h2>Dataset</h2>
+    <!-- 4. Limitations and Responsible Use -->
+    <section class="about-card about-card-limitations">
+        <h2>
+            <span class="about-heading-icon about-heading-icon-red" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 8V13M12 16.5H12.01M10.3 3.9L2.4 17.5C1.7 18.8 2.6 20.4 4.1 20.4H19.9C21.4 20.4 22.3 18.8 21.6 17.5L13.7 3.9C12.9 2.6 11.1 2.6 10.3 3.9Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </span>
+            <span>Limitations and Responsible Use</span>
+        </h2>
         <p>
-            The classifier is trained on the Kaggle <em>Fake and Real News Dataset</em> (<code>Fake.csv</code> and <code>True.csv</code>), combining each article's headline and body text, removing source-leakage tags, and splitting 80% for training and 20% for testing.
+            TruthCheck AI provides machine-learning-based predictions and does not independently verify every news claim. Results may sometimes be incorrect. Users should verify important information through reliable news sources before making decisions.
         </p>
-    </div>
-
-    <div class="about-block">
-        <h2>Technology Used</h2>
-        <ul class="plain-list">
-            <li><strong>Backend:</strong> Python, Flask, SQLite, Werkzeug (PBKDF2 password hashing &amp; sessions)</li>
-            <li><strong>Machine Learning:</strong> scikit-learn (<code>TfidfVectorizer</code>, <code>LogisticRegression</code>), pandas, joblib</li>
-            <li><strong>Frontend:</strong> Semantic HTML5, clean CSS3, vanilla JavaScript (<code>fetch</code> API)</li>
-        </ul>
-    </div>
-
-    <div class="about-block">
-        <h2>Limitations</h2>
-        <ul class="plain-list">
-            <li>Works best on English news-style articles similar in structure to the training dataset.</li>
-            <li>Can be wrong on very short headlines, opinion pieces, or satirical content.</li>
-            <li>Evaluates writing patterns rather than verifying facts against live databases or external evidence, so it is <strong>not a replacement for human fact-checking</strong>.</li>
-        </ul>
-    </div>
-
-    <div class="about-block" id="contact">
-        <h2>Contact</h2>
-        <p>
-            Developed as a 3rd-year Computer Science &amp; Engineering Mini Project.<br>
-            Department of Computer Science &amp; Engineering, ABC Institute of Technology<br>
-            Email: <a href="mailto:truthcheck.project@example.edu">truthcheck.project@example.edu</a>
-        </p>
-    </div>
-</section>
+    </section>
+</article>
 {% endblock %}

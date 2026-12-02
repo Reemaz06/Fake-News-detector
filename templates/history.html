@@ -1,25 +1,90 @@
 {% extends "base.html" %}
 
-{% block title %}History | TruthCheck{% endblock %}
+{% block title %}History | TruthCheck AI{% endblock %}
 
 {% block content %}
-<section class="card">
+<section class="surface">
     <div class="page-header-row">
         <div>
-            <h1>Prediction History</h1>
-            <p class="lead-text">Your past news verification checks, newest first.</p>
+            <h1>Analysis History</h1>
+            <p class="page-subtitle">Your saved credibility checks, ordered newest first.</p>
         </div>
-        <a href="{{ url_for('detect') }}" class="btn btn-primary">New Check</a>
+        <a href="{{ url_for('detect') }}" class="btn btn-primary">New Analysis</a>
     </div>
 
+    {% set st_total = stats.total if stats is defined else 0 %}
+    {% set st_real = stats.real if stats is defined else 0 %}
+    {% set st_fake = stats.fake if stats is defined else 0 %}
+    {% set st_real_pct = ((st_real * 100.0) / st_total)|round(1) if st_total > 0 else 0 %}
+    {% set st_fake_pct = ((st_fake * 100.0) / st_total)|round(1) if st_total > 0 else 0 %}
+
+    <section class="stats-dashboard" aria-label="News checking statistics">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span class="stat-label">Total Articles Checked</span>
+                    <span class="stat-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                            <path d="M9 12H15M9 16H13M14 3H7C5.9 3 5 3.9 5 5V19C5 20.1 5.9 21 7 21H17C18.1 21 19 20.1 19 19V8L14 3Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                </div>
+                <strong class="stat-value">{{ st_total }}</strong>
+            </div>
+
+            <div class="stat-card stat-card-real">
+                <div class="stat-top">
+                    <span class="stat-label">Classified REAL</span>
+                    <span class="stat-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                            <path d="M5 12.5L9.5 17L19 7.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                </div>
+                <strong class="stat-value">{{ st_real }}</strong>
+            </div>
+
+            <div class="stat-card stat-card-fake">
+                <div class="stat-top">
+                    <span class="stat-label">Classified FAKE</span>
+                    <span class="stat-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                            <path d="M12 8V13M12 16.5H12.01M10.3 3.9L2.4 17.5C1.7 18.8 2.6 20.4 4.1 20.4H19.9C21.4 20.4 22.3 18.8 21.6 17.5L13.7 3.9C12.9 2.6 11.1 2.6 10.3 3.9Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                </div>
+                <strong class="stat-value">{{ st_fake }}</strong>
+            </div>
+        </div>
+
+        <div class="stat-chart-row">
+            <div class="stat-chart-track" aria-hidden="true">
+                <div class="stat-chart-real" style="width: {{ st_real_pct }}%;"></div>
+                <div class="stat-chart-fake" style="width: {{ st_fake_pct }}%;"></div>
+            </div>
+            <span class="stat-chart-legend">
+                {% if st_total > 0 %}
+                    {{ st_real_pct }}% Real &bull; {{ st_fake_pct }}% Fake
+                {% else %}
+                    No predictions recorded yet
+                {% endif %}
+            </span>
+        </div>
+    </section>
+
     {% if predictions %}
+        <div class="history-summary-bar">
+            <span>Saved screening records: <strong>{{ predictions|length }}</strong></span>
+            <span>Private to your signed-in account</span>
+        </div>
+
         <div class="table-wrapper">
             <table class="data-table">
                 <thead>
                     <tr>
                         <th>Date</th>
-                        <th>News Text (First 80 Chars)</th>
-                        <th>Result</th>
+                        <th>News Preview</th>
+                        <th>Prediction</th>
                         <th>Confidence</th>
                         <th>Action</th>
                     </tr>
@@ -28,14 +93,14 @@
                     {% for item in predictions %}
                         <tr>
                             <td class="cell-nowrap">{{ item.created_at }}</td>
-                            <td>
+                            <td class="cell-text">
                                 {{ item.text[:80] }}{% if item.text|length > 80 %}...{% endif %}
                             </td>
                             <td>
                                 {% if item.label == 'Real' %}
-                                    <span class="label-real">Real</span>
+                                    <span class="badge badge-real">Real</span>
                                 {% else %}
-                                    <span class="label-fake">Fake</span>
+                                    <span class="badge badge-fake">Fake</span>
                                 {% endif %}
                             </td>
                             <td class="cell-nowrap">{{ "%.2f"|format(item.confidence) }}%</td>
@@ -45,7 +110,7 @@
                                     action="{{ url_for('delete_prediction', prediction_id=item.id) }}"
                                     class="inline-form"
                                 >
-                                    <button type="submit" class="btn btn-secondary btn-sm">Delete</button>
+                                    <button type="submit" class="btn btn-danger-outline btn-sm">Delete</button>
                                 </form>
                             </td>
                         </tr>
@@ -55,8 +120,8 @@
         </div>
     {% else %}
         <div class="empty-state">
-            <p>No checks yet.</p>
-            <a href="{{ url_for('detect') }}" class="btn btn-primary">Check News Now</a>
+            <p>No analysis records yet. Submit a news article, image, URL, or document to view your history here.</p>
+            <a href="{{ url_for('detect') }}" class="btn btn-primary">Start Checking News</a>
         </div>
     {% endif %}
 </section>

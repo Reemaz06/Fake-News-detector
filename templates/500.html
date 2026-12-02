@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 
-{% block title %}Server Error | TruthCheck{% endblock %}
+{% block title %}Server Error | TruthCheck AI{% endblock %}
 
 {% block content %}
-<section class="card content-card error-card">
-    <h1>500 &ndash; Something Went Wrong</h1>
-    <p class="lead-text">
+<section class="surface status-panel">
+    <span class="status-code">Error 500</span>
+    <h1>Something Went Wrong</h1>
+    <p class="page-subtitle">
         An unexpected error occurred on the server. Please try again in a moment.
     </p>
-    <a href="{{ url_for('index') }}" class="btn btn-primary">Back to Home</a>
+    <div style="margin-top: 24px;">
+        <a href="{{ url_for('index') }}" class="btn btn-primary">Back to Home</a>
+    </div>
 </section>
 {% endblock %}

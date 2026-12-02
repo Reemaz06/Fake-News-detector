@@ -1,133 +1,350 @@
 {% extends "base.html" %}
 
-{% block title %}Detect | TruthCheck{% endblock %}
+{% block title %}Detect | TruthCheck AI{% endblock %}
 
 {% block content %}
-<section class="card content-card">
-    <h1>Fake News Detector</h1>
-    <p class="lead-text">
-        Paste a news article, upload a news screenshot, or enter a public article URL to analyze whether it resembles Real or Fake news.
-    </p>
+{% if not model_ready %}
+    <div class="alert alert-error">
+        The trained model files are not loaded yet. Please run <code>python train_model.py</code> or <code>python retrain_and_evaluate.py</code> and restart the Flask server.
+    </div>
+{% endif %}
 
-    {% if not model_ready %}
-        <div class="alert alert-error">
-            The trained model files (<code>model/model.pkl</code> and <code>model/vectorizer.pkl</code>) are not loaded yet.
-            Please run <code>python train_model.py</code> and restart the Flask server.
+<div class="workspace-header">
+    <div>
+        <h1>News Credibility Analyzer</h1>
+    </div>
+    <span class="workspace-pill">10 Languages &bull; Multilingual Screening</span>
+</div>
+
+{% set st_total = stats.total if stats is defined else 0 %}
+{% set st_real = stats.real if stats is defined else 0 %}
+{% set st_fake = stats.fake if stats is defined else 0 %}
+{% set st_real_pct = ((st_real * 100.0) / st_total)|round(1) if st_total > 0 else 0 %}
+{% set st_fake_pct = ((st_fake * 100.0) / st_total)|round(1) if st_total > 0 else 0 %}
+
+<section class="stats-dashboard" aria-label="News checking statistics">
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-top">
+                <span class="stat-label">Total Articles Checked</span>
+                <span class="stat-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                        <path d="M9 12H15M9 16H13M14 3H7C5.9 3 5 3.9 5 5V19C5 20.1 5.9 21 7 21H17C18.1 21 19 20.1 19 19V8L14 3Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+            </div>
+            <strong class="stat-value" id="statTotal">{{ st_total }}</strong>
         </div>
-    {% endif %}
 
-    <div id="detectError" class="alert alert-error" hidden></div>
+        <div class="stat-card stat-card-real">
+            <div class="stat-top">
+                <span class="stat-label">Classified REAL</span>
+                <span class="stat-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                        <path d="M5 12.5L9.5 17L19 7.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+            </div>
+            <strong class="stat-value" id="statReal">{{ st_real }}</strong>
+        </div>
 
-    <div class="lang-select-row">
-        <label for="languageSelect">Article Language:</label>
-        <select id="languageSelect" name="language" class="form-control lang-select-control">
-            <option value="auto" selected>Auto-detect</option>
-            <option value="en">English</option>
-            <option value="ta">Tamil</option>
-            <option value="hi">Hindi</option>
-            <option value="te">Telugu</option>
-            <option value="ml">Malayalam</option>
-            <option value="kn">Kannada</option>
-            <option value="bn">Bengali</option>
-            <option value="ko">Korean</option>
-            <option value="fr">French</option>
-            <option value="es">Spanish</option>
-        </select>
+        <div class="stat-card stat-card-fake">
+            <div class="stat-top">
+                <span class="stat-label">Classified FAKE</span>
+                <span class="stat-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 8V13M12 16.5H12.01M10.3 3.9L2.4 17.5C1.7 18.8 2.6 20.4 4.1 20.4H19.9C21.4 20.4 22.3 18.8 21.6 17.5L13.7 3.9C12.9 2.6 11.1 2.6 10.3 3.9Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+            </div>
+            <strong class="stat-value" id="statFake">{{ st_fake }}</strong>
+        </div>
     </div>
 
-    <form id="predictForm" novalidate>
-        <div class="form-group">
-            <label for="newsText">News Headline or Article Text</label>
-            <textarea
-                id="newsText"
-                name="text"
-                rows="8"
-                class="form-control"
-                placeholder="Paste at least 20 words of a news article (English or supported non-English languages)..."
-                required
-            ></textarea>
+    <div class="stat-chart-row">
+        <div class="stat-chart-track" aria-hidden="true">
+            <div class="stat-chart-real" id="statChartReal" style="width: {{ st_real_pct }}%;"></div>
+            <div class="stat-chart-fake" id="statChartFake" style="width: {{ st_fake_pct }}%;"></div>
         </div>
-
-        <div class="button-row">
-            <button type="submit" id="analyzeBtn" class="btn btn-primary">Analyze</button>
-            <button type="button" id="clearBtn" class="btn btn-secondary">Clear</button>
-            <span id="analyzingStatus" class="analyzing-text" hidden>Analyzing...</span>
-        </div>
-    </form>
-
-    <div class="detect-subtools">
-        <form id="imageForm" class="subtool-form" enctype="multipart/form-data" novalidate>
-            <div class="form-group">
-                <label for="newsImage">Or Upload News Screenshot / Image (PNG, JPG, WEBP, max 5 MB)</label>
-                <input
-                    type="file"
-                    id="newsImage"
-                    name="image"
-                    class="form-control"
-                    accept=".png,.jpg,.jpeg,.webp"
-                >
-            </div>
-            <div class="button-row">
-                <button type="submit" id="analyzeImageBtn" class="btn btn-primary">Analyze Image</button>
-                <span id="analyzingImageStatus" class="analyzing-text" hidden>Extracting text &amp; analyzing...</span>
-            </div>
-        </form>
-
-        <form id="urlForm" class="subtool-form" novalidate>
-            <div class="form-group">
-                <label for="newsUrl">Or Analyze Public Article URL (http/https)</label>
-                <input
-                    type="url"
-                    id="newsUrl"
-                    name="url"
-                    class="form-control"
-                    placeholder="https://example.com/news-article"
-                >
-            </div>
-            <div class="button-row">
-                <button type="submit" id="analyzeUrlBtn" class="btn btn-primary">Analyze URL</button>
-                <span id="analyzingUrlStatus" class="analyzing-text" hidden>Fetching &amp; analyzing...</span>
-            </div>
-        </form>
-    </div>
-
-    <div id="resultBox" class="result-box" hidden>
-        <div class="result-header">
-            <span class="result-title">Prediction:</span>
-            <span id="resultLabel"></span>
-        </div>
-        <p class="result-confidence">
-            Confidence: <strong id="resultConfidence"></strong>
-        </p>
-        <p class="result-meta">
-            Detected Language: <strong id="resultLanguage"></strong>
-        </p>
-        <p id="resultTranslationLine" class="result-meta" hidden></p>
-
-        <div id="resultTranslationNotice" class="result-translation-notice" hidden>
-            This result is based on machine translation and a model trained on English news. It may contain errors. Please verify with trusted sources.
-        </div>
-
-        <div id="resultWarningsBox" class="result-warnings" hidden>
-            <strong>Notes:</strong>
-            <ul id="resultWarningsList"></ul>
-        </div>
-
-        <details id="resultTextDetails" class="result-details" hidden>
-            <summary id="resultTextSummary">View Original &amp; Translated Text</summary>
-            <div id="resultOriginalBox" class="result-text-block" hidden>
-                <strong>Original Article Text:</strong>
-                <p id="resultOriginalText" class="result-snippet"></p>
-            </div>
-            <div id="resultTranslatedBox" class="result-text-block" hidden>
-                <strong>Translated English Text:</strong>
-                <p id="resultTranslatedText" class="result-snippet"></p>
-            </div>
-        </details>
-
-        <p id="resultStandardNote" class="result-note">
-            This is a prediction by a machine learning model, not a confirmed fact. Verify with trusted sources.
-        </p>
+        <span class="stat-chart-legend" id="statChartSummary">
+            {% if st_total > 0 %}
+                {{ st_real_pct }}% Real &bull; {{ st_fake_pct }}% Fake
+            {% else %}
+                No predictions recorded yet
+            {% endif %}
+        </span>
     </div>
 </section>
+
+<div class="detect-workspace">
+    <!-- LEFT PANEL: Input Workspace -->
+    <section class="detect-panel">
+        <div class="panel-heading-row">
+            <h2>Input Source</h2>
+            <span class="panel-tag">4 Input Channels</span>
+        </div>
+
+        <div class="analyzer-toolbar">
+            <div class="tab-list" role="tablist" aria-label="News input method">
+                <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="text">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M4 6H20M4 12H16M4 18H12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <span>Text</span>
+                </button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="image">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="2"/>
+                        <path d="M5 17L10 12.5L13.5 15.5L16.5 13L19 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>Image</span>
+                </button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="url">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M10 13.5L14 9.5M8.5 15.5L6.8 17.2C5.6 18.4 3.7 18.4 2.6 17.2C1.5 16.1 1.5 14.2 2.6 13.1L5.8 9.9M15.5 8.5L17.2 6.8C18.4 5.6 20.3 5.6 21.4 6.8C22.5 7.9 22.5 9.8 21.4 10.9L18.2 14.1" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                    </svg>
+                    <span>URL</span>
+                </button>
+                <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="file">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M14 3H7C5.9 3 5 3.9 5 5V19C5 20.1 5.9 21 7 21H17C18.1 21 19 20.1 19 19V8L14 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                    </svg>
+                    <span>Document</span>
+                </button>
+            </div>
+
+            <div class="lang-select-wrap">
+                <label for="languageSelect">Language</label>
+                <select id="languageSelect" name="language" class="form-control lang-select">
+                    <option value="auto" selected>Auto-detect</option>
+                    <option value="en">English</option>
+                    <option value="ta">Tamil</option>
+                    <option value="hi">Hindi</option>
+                    <option value="te">Telugu</option>
+                    <option value="ml">Malayalam</option>
+                    <option value="kn">Kannada</option>
+                    <option value="bn">Bengali</option>
+                    <option value="ko">Korean</option>
+                    <option value="fr">French</option>
+                    <option value="es">Spanish</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="detectError" class="alert alert-error" role="alert" hidden></div>
+
+        <!-- Tab 1: Text -->
+        <div data-panel="text">
+            <form id="predictForm" novalidate>
+                <div class="form-group">
+                    <label for="newsText">Article Headline or Body Text</label>
+                    <textarea
+                        id="newsText"
+                        name="text"
+                        rows="9"
+                        class="form-control"
+                        placeholder="Paste a news headline or full article here (at least 20 words recommended for a reliable prediction)..."
+                        required
+                    ></textarea>
+                    <div class="field-hint" style="justify-content: flex-end;">
+                        <span id="textWordCount">0 words</span>
+                    </div>
+                </div>
+                <div class="button-row">
+                    <button type="submit" id="analyzeBtn" class="btn btn-primary">Analyze</button>
+                    <button type="button" id="clearBtn" class="btn btn-secondary">Clear</button>
+                    <span id="analyzingStatus" class="loading-text" hidden>Analyzing...</span>
+                </div>
+            </form>
+        </div>
+
+        <!-- Tab 2: Image / OCR -->
+        <div data-panel="image" hidden>
+            <form id="imageForm" enctype="multipart/form-data" novalidate>
+                <div class="form-group">
+                    <label for="newsImage">News Screenshot or Image</label>
+                    <div class="upload-box" id="imageDropzone">
+                        <div class="upload-icon-circle" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 16V4M12 4L7 9M12 4L17 9M4 17V19C4 20.1 4.9 21 6 21H18C19.1 21 20 20.1 20 19V17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                        <p class="upload-title">Drag and drop an image here, or choose a file</p>
+                        <input
+                            type="file"
+                            id="newsImage"
+                            name="image"
+                            class="upload-input"
+                            accept=".png,.jpg,.jpeg,.webp"
+                        >
+                        <p class="upload-meta">Supported: PNG, JPG, JPEG, WEBP &bull; Max size: 5 MB</p>
+                        <p id="imageFileName" class="upload-selected" hidden></p>
+                    </div>
+                </div>
+                <div class="button-row">
+                    <button type="submit" id="analyzeImageBtn" class="btn btn-primary">Analyze</button>
+                    <button type="button" id="clearImageBtn" class="btn btn-secondary">Clear</button>
+                    <span id="analyzingImageStatus" class="loading-text" hidden>Extracting text &amp; analyzing...</span>
+                </div>
+            </form>
+        </div>
+
+        <!-- Tab 3: Article URL -->
+        <div data-panel="url" hidden>
+            <form id="urlForm" novalidate>
+                <div class="form-group">
+                    <label for="newsUrl">Article URL</label>
+                    <input
+                        type="url"
+                        id="newsUrl"
+                        name="url"
+                        class="form-control"
+                        placeholder="https://example.com/news-article"
+                        required
+                    >
+                    <div class="field-hint">
+                        <span>Enter a public HTTP or HTTPS news article URL. Source domain and publisher metadata will be extracted when available.</span>
+                    </div>
+                </div>
+                <div class="button-row">
+                    <button type="submit" id="analyzeUrlBtn" class="btn btn-primary">Analyze</button>
+                    <button type="button" id="clearUrlBtn" class="btn btn-secondary">Clear</button>
+                    <span id="analyzingUrlStatus" class="loading-text" hidden>Fetching &amp; analyzing...</span>
+                </div>
+            </form>
+        </div>
+
+        <!-- Tab 4: Document Upload -->
+        <div data-panel="file" hidden>
+            <form id="fileForm" enctype="multipart/form-data" novalidate>
+                <div class="form-group">
+                    <label for="newsFile">News Document File</label>
+                    <div class="upload-box" id="fileDropzone">
+                        <div class="upload-icon-circle" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                <path d="M14 3H7C5.9 3 5 3.9 5 5V19C5 20.1 5.9 21 7 21H17C18.1 21 19 20.1 19 19V8L14 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                                <path d="M14 3V8H19M9 13H15M9 17H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <p class="upload-title">Drag and drop a document here, or choose a file</p>
+                        <input
+                            type="file"
+                            id="newsFile"
+                            name="file"
+                            class="upload-input"
+                            accept=".txt,.pdf,.docx,.md,.csv"
+                        >
+                        <p class="upload-meta">Supported: TXT, PDF, DOCX, MD, CSV &bull; Max size: 5 MB</p>
+                        <p id="docFileName" class="upload-selected" hidden></p>
+                    </div>
+                </div>
+                <div class="button-row">
+                    <button type="submit" id="analyzeFileBtn" class="btn btn-primary">Analyze</button>
+                    <button type="button" id="clearFileBtn" class="btn btn-secondary">Clear</button>
+                    <span id="analyzingFileStatus" class="loading-text" hidden>Reading file &amp; analyzing...</span>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- RIGHT PANEL: Separate Results Panel -->
+    <aside class="result-panel-card" aria-live="polite">
+        <div class="panel-heading-row">
+            <h2>Analysis Results</h2>
+            <span class="panel-tag">Model Output</span>
+        </div>
+
+        <div id="resultEmptyState" class="result-empty-state">
+            <div class="result-empty-header">
+                <span class="result-empty-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 3L4.5 6.2V11.6C4.5 16.5 7.7 20.4 12 21.8C16.3 20.4 19.5 16.5 19.5 11.6V6.2L12 3Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+                        <path d="M8.8 12.3L11.1 14.6L15.4 10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+                <p class="result-empty-title">No article analyzed yet</p>
+            </div>
+            <p class="page-subtitle">
+                Choose an input source on the left and click Analyze to view the classification report here.
+            </p>
+            <ul class="result-empty-list">
+                <li><strong>Prediction:</strong> Real or Fake pattern indicator</li>
+                <li><strong>Confidence:</strong> Model probability percentage</li>
+                <li><strong>Language &amp; Source:</strong> Detected language &amp; URL metadata</li>
+                <li><strong>PDF Report:</strong> Downloadable offline summary report</li>
+            </ul>
+        </div>
+
+        <div id="resultBox" hidden>
+            <div class="result-verdict-banner">
+                <div class="result-verdict-left">
+                    <span class="result-verdict-caption">Prediction</span>
+                    <span id="resultLabel" class="badge"></span>
+                </div>
+                <span id="resultConfidence" class="result-conf-value"></span>
+            </div>
+
+            <div class="result-bar-wrap" aria-hidden="true">
+                <div id="resultConfidenceBar" class="result-bar-fill"></div>
+            </div>
+
+            <div class="result-meta-grid">
+                <div class="result-meta-row">
+                    <span>Detected Language</span>
+                    <strong id="resultLanguage"></strong>
+                </div>
+                <div class="result-meta-row">
+                    <span>Source Information</span>
+                    <strong id="resultSourceText"></strong>
+                </div>
+            </div>
+
+            <p id="resultSourceNote" class="result-source-note" hidden>
+                Source details are extracted metadata only and do not influence the REAL/FAKE classification.
+            </p>
+
+            <p id="resultTranslationLine" class="result-translation-line" hidden></p>
+
+            <div class="result-actions-row">
+                <button type="button" id="downloadReportBtn" class="btn btn-secondary btn-sm">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M12 3V15M12 15L7 10M12 15L17 10M4 19H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>Download Report</span>
+                </button>
+                <span id="downloadReportStatus" class="loading-text" hidden>Preparing PDF...</span>
+            </div>
+
+            <div id="resultTranslationNotice" class="result-warning-notice" hidden>
+                This result is based on machine translation and a model trained on English news. It may contain errors. Please verify with trusted sources.
+            </div>
+
+            <div id="resultWarningsBox" class="result-warnings" hidden>
+                <strong>Notes:</strong>
+                <ul id="resultWarningsList"></ul>
+            </div>
+
+            <details id="resultTextDetails" class="result-details" hidden>
+                <summary id="resultTextSummary">View Original &amp; Translated Text</summary>
+                <div id="resultOriginalBox" class="result-text-block" hidden>
+                    <strong>Original / Extracted Text</strong>
+                    <p id="resultOriginalText" class="result-snippet"></p>
+                </div>
+                <div id="resultTranslatedBox" class="result-text-block" hidden>
+                    <strong>Translated English Text</strong>
+                    <p id="resultTranslatedText" class="result-snippet"></p>
+                </div>
+            </details>
+
+            <div class="result-disclaimer-group">
+                <p id="resultStandardNote" class="result-disclaimer">
+                    TruthCheck uses machine learning to predict whether a news article resembles real or fake news patterns learned from its training datasets. It can analyze previously unseen articles, but it cannot independently verify every news claim. Predictions may sometimes be incorrect, especially for breaking news, unfamiliar topics or insufficient information.
+                </p>
+                <p class="result-disclaimer">
+                    Best suited for political and general news articles. Results for other topics (sports, health rumours, WhatsApp-style forwards) may be less reliable. This is a credibility indicator, not proof.
+                </p>
+            </div>
+        </div>
+    </aside>
+</div>
 {% endblock %}

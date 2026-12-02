@@ -3,6 +3,7 @@ TruthCheck – Fake News Detector
 Main Flask web application: authentication, ML inference, and prediction history.
 """
 
+from datetime import datetime
 from functools import wraps
 import os
 import re
@@ -10,6 +11,7 @@ import sqlite3
 import joblib
 from flask import (
     Flask,
+    Response,
     flash,
     g,
     jsonify,
@@ -22,15 +24,26 @@ from flask import (
 from werkzeug.exceptions import BadRequest
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from services.file_service import extract_text_from_file
 from services.multilingual import MAX_TEXT_LENGTH, analyze_multilingual_text
 from services.ocr_service import extract_text_from_image
-from services.url_service import fetch_article_from_url
+from services.report_service import generate_prediction_report_pdf
+from services.url_service import fetch_article_with_source
 from utils import clean_text
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATABASE_PATH = os.path.join(BASE_DIR, "truthcheck.db")
-MODEL_PATH = os.path.join(BASE_DIR, "model", "model.pkl")
-VECTORIZER_PATH = os.path.join(BASE_DIR, "model", "vectorizer.pkl")
+
+# Single-place model switch: "v2" (multi-dataset) or "v1" (ISOT-only).
+# You can also override MODEL_PATH and VECTORIZER_PATH via environment variables.
+MODEL_VERSION = os.environ.get("MODEL_VERSION", "v2").strip().lower()
+MODEL_PRESETS = {
+    "v1": ("model.pkl", "vectorizer.pkl"),
+    "v2": ("model_v2.pkl", "vectorizer_v2.pkl"),
+}
+_preset_model_file, _preset_vec_file = MODEL_PRESETS.get(MODEL_VERSION, MODEL_PRESETS["v2"])
+MODEL_PATH = os.environ.get("MODEL_PATH", os.path.join(BASE_DIR, "model", _preset_model_file))
+VECTORIZER_PATH = os.environ.get("VECTORIZER_PATH", os.path.join(BASE_DIR, "model", _preset_vec_file))
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_WORD_COUNT = 20
@@ -117,12 +130,15 @@ def init_db():
     conn.close()
 
 
+API_JSON_ROUTES = ("/predict", "/analyze-image", "/analyze-url", "/analyze-file", "/download-report")
+
+
 def login_required(view):
     """Decorator that restricts access to logged-in users."""
     @wraps(view)
     def wrapped_view(*args, **kwargs):
         if not session.get("user_id"):
-            if request.path in ("/predict", "/analyze-image", "/analyze-url") or request.is_json:
+            if request.path in API_JSON_ROUTES or request.is_json:
                 return jsonify({"status": "error", "error": "Please log in to analyze news."}), 401
             flash("Please log in to access this page.", "error")
             return redirect(url_for("login"))
@@ -244,19 +260,32 @@ def logout():
 def detect():
     """Render the protected Fake News Detector page."""
     model_ready = model is not None and vectorizer is not None
-    return render_template("detect.html", model_ready=model_ready)
+    stats = _get_user_stats(session["user_id"])
+    return render_template("detect.html", model_ready=model_ready, stats=stats)
 
 
 def _predict_english_text(english_text):
     """
-    Run the existing ISOT TF-IDF + Logistic Regression model on English text.
+    Run the trained TF-IDF + classifier pipeline on previously unseen English text.
+    Never checks training datasets for matches; transforms new text directly.
     Returns (label, confidence, error_message).
     """
     cleaned_text = clean_text(english_text)
-    if not cleaned_text:
-        return None, None, "Please enter meaningful English news text for analysis."
+    if not cleaned_text or len(cleaned_text.split()) < 5:
+        return (
+            None,
+            None,
+            "Please provide more descriptive news text for meaningful analysis.",
+        )
 
     features = vectorizer.transform([cleaned_text])
+    if features.nnz < 3:
+        return (
+            None,
+            None,
+            "The text appears irrelevant or lacks enough recognizable news words for a reliable prediction. Please provide a fuller news article.",
+        )
+
     prediction = int(model.predict(features)[0])
     probabilities = model.predict_proba(features)[0]
 
@@ -273,6 +302,48 @@ def _save_prediction_record(user_id, text, label, confidence):
         (user_id, text, label, confidence),
     )
     db.commit()
+
+
+def _get_user_stats(user_id):
+    """Return persistent total, Real, and Fake prediction counts for `user_id`."""
+    db = get_db()
+    row = db.execute(
+        """
+        SELECT
+            COUNT(*) AS total,
+            COALESCE(SUM(CASE WHEN label = 'Real' THEN 1 ELSE 0 END), 0) AS real_count,
+            COALESCE(SUM(CASE WHEN label = 'Fake' THEN 1 ELSE 0 END), 0) AS fake_count
+        FROM predictions
+        WHERE user_id = ?
+        """,
+        (user_id,),
+    ).fetchone()
+    if row is None:
+        return {"total": 0, "real": 0, "fake": 0}
+    return {
+        "total": int(row["total"] or 0),
+        "real": int(row["real_count"] or 0),
+        "fake": int(row["fake_count"] or 0),
+    }
+
+
+def _build_unavailable_source_info():
+    """Metadata payload when input is not submitted from a web URL."""
+    return {"available": False, "name": None, "domain": None, "url": None}
+
+
+def _finalize_prediction_result(result, source_info=None):
+    """Save prediction once and attach source metadata, timestamp, and updated user stats."""
+    _save_prediction_record(
+        session["user_id"],
+        result["original_text"],
+        result["prediction"],
+        result["confidence"],
+    )
+    result["source_info"] = source_info if source_info is not None else _build_unavailable_source_info()
+    result["analyzed_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    result["stats"] = _get_user_stats(session["user_id"])
+    return result
 
 
 @app.route("/predict", methods=["POST"])
@@ -318,13 +389,7 @@ def predict():
         if status_code != 200:
             return jsonify(result), status_code
 
-        _save_prediction_record(
-            session["user_id"],
-            result["original_text"],
-            result["prediction"],
-            result["confidence"],
-        )
-
+        _finalize_prediction_result(result)
         return jsonify(result), 200
     except Exception:
         app.logger.exception("Error while running /predict")
@@ -390,12 +455,7 @@ def analyze_image():
         if status_code != 200:
             return jsonify(result), status_code
 
-        _save_prediction_record(
-            session["user_id"],
-            result["original_text"],
-            result["prediction"],
-            result["confidence"],
-        )
+        _finalize_prediction_result(result)
         return jsonify(result), 200
     except Exception:
         app.logger.exception("Error while running /analyze-image")
@@ -442,7 +502,7 @@ def analyze_url():
             raw_url = request.form.get("url", "")
             selected_lang = request.form.get("language", "auto")
 
-        extracted_text, final_url, fetch_error, fetch_status = fetch_article_from_url(raw_url)
+        extracted_text, final_url, source_info, fetch_error, fetch_status = fetch_article_with_source(raw_url)
         if fetch_error:
             return (
                 jsonify(
@@ -477,12 +537,7 @@ def analyze_url():
         if status_code != 200:
             return jsonify(result), status_code
 
-        _save_prediction_record(
-            session["user_id"],
-            result["original_text"],
-            result["prediction"],
-            result["confidence"],
-        )
+        _finalize_prediction_result(result, source_info=source_info)
         return jsonify(result), 200
     except Exception:
         app.logger.exception("Error while running /analyze-url")
@@ -491,6 +546,73 @@ def analyze_url():
                 {
                     "status": "error",
                     "error": "An unexpected error occurred while analyzing the URL.",
+                }
+            ),
+            500,
+        )
+
+
+@app.route("/analyze-file", methods=["POST"])
+@login_required
+def analyze_file():
+    """Extract text from an uploaded document (.txt/.pdf/.docx/.md/.csv) and run the multilingual pipeline."""
+    if model is None or vectorizer is None:
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "error": (
+                        "The ML model files were not found. "
+                        "Run 'python train_model.py' first and restart the server."
+                    ),
+                }
+            ),
+            503,
+        )
+
+    try:
+        uploaded_file = request.files.get("file")
+        selected_lang = request.form.get("language", "auto")
+        extracted_text, safe_filename, file_warnings, file_error, file_status = extract_text_from_file(
+            uploaded_file,
+            max_text_length=MAX_TEXT_LENGTH,
+        )
+        if file_error:
+            return (
+                jsonify(
+                    {
+                        "status": "error" if file_status >= 500 else "empty_input",
+                        "error": file_error,
+                        "extracted_text": None,
+                        "filename": safe_filename,
+                    }
+                ),
+                file_status,
+            )
+
+        result, status_code = analyze_multilingual_text(
+            raw_text=extracted_text,
+            predict_fn=_predict_english_text,
+            min_word_count=MIN_WORD_COUNT,
+            max_text_length=MAX_TEXT_LENGTH,
+            source_lang=selected_lang,
+        )
+        result["extracted_text"] = extracted_text
+        result["filename"] = safe_filename
+        result["warnings"] = file_warnings + result.get("warnings", [])
+
+        if status_code != 200:
+            return jsonify(result), status_code
+
+        _finalize_prediction_result(result)
+        return jsonify(result), 200
+    except Exception:
+        app.logger.exception("Error while running /analyze-file")
+        return (
+            jsonify(
+                {
+                    "status": "error",
+                    "error": "An unexpected error occurred while analyzing the uploaded file.",
                 }
             ),
             500,
@@ -512,7 +634,46 @@ def history():
         (session["user_id"],),
     ).fetchall()
 
-    return render_template("history.html", predictions=predictions)
+    stats = _get_user_stats(session["user_id"])
+    return render_template("history.html", predictions=predictions, stats=stats)
+
+
+@app.route("/download-report", methods=["POST"])
+@login_required
+def download_report():
+    """Generate and stream a PDF prediction report for the submitted analysis result."""
+    try:
+        try:
+            payload = request.get_json(force=False, silent=False)
+        except BadRequest:
+            return jsonify({"status": "error", "error": "Invalid JSON payload."}), 400
+
+        if not isinstance(payload, dict):
+            return jsonify({"status": "error", "error": "Report payload must be a JSON object."}), 400
+
+        label = str(payload.get("prediction") or payload.get("label") or "").strip()
+        raw_text = (
+            payload.get("original_text")
+            or payload.get("extracted_text")
+            or payload.get("text")
+            or ""
+        )
+        if label not in ("Real", "Fake") or not str(raw_text).strip():
+            return jsonify({"status": "error", "error": "Valid prediction data is required to generate a PDF report."}), 400
+
+        pdf_bytes = generate_prediction_report_pdf(payload)
+        filename_stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        return Response(
+            pdf_bytes,
+            mimetype="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="truthcheck-report-{filename_stamp}.pdf"',
+                "Cache-Control": "no-store",
+            },
+        )
+    except Exception:
+        app.logger.exception("Error while generating PDF report")
+        return jsonify({"status": "error", "error": "Could not generate the PDF report right now."}), 500
 
 
 @app.route("/history/delete/<int:prediction_id>", methods=["POST"])
@@ -537,7 +698,7 @@ def delete_prediction(prediction_id):
 @app.errorhandler(404)
 def page_not_found(error):
     """Render a custom 404 page (or JSON error for API calls)."""
-    if request.path in ("/predict", "/analyze-image", "/analyze-url") or request.is_json:
+    if request.path in API_JSON_ROUTES or request.is_json:
         return jsonify({"status": "error", "error": "Endpoint not found."}), 404
     return render_template("404.html"), 404
 
@@ -545,7 +706,7 @@ def page_not_found(error):
 @app.errorhandler(500)
 def internal_server_error(error):
     """Render a custom 500 page (or JSON error for API calls)."""
-    if request.path in ("/predict", "/analyze-image", "/analyze-url") or request.is_json:
+    if request.path in API_JSON_ROUTES or request.is_json:
         return jsonify({"status": "error", "error": "Internal server error."}), 500
     return render_template("500.html"), 500
 

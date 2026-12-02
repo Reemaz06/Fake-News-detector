@@ -206,7 +206,7 @@ def detect_language_with_fallback(text):
     total_letters, script_counts = _count_letters_and_scripts(probe)
 
     if total_letters == 0:
-        return "unknown", "Unknown", 0.0, warnings
+        return "unknown", "Language not detected", 0.0, warnings
 
     # Check whether multiple scripts appear meaningfully in the input.
     sorted_scripts = sorted(script_counts.items(), key=lambda item: item[1], reverse=True)
@@ -267,9 +267,12 @@ def detect_language_with_fallback(text):
                 "assuming Hindi for translation."
             )
     else:
-        if langdetect_top:
+        if langdetect_top and float(langdetect_top.prob) >= 0.35:
             code = langdetect_top.lang
             conf = round(float(langdetect_top.prob), 4)
+        else:
+            code = "unknown"
+            conf = 0.0
 
     # Flag short / low-confidence detections.
     word_count = len(probe.split())
@@ -278,7 +281,10 @@ def detect_language_with_fallback(text):
             "Input is very short or ambiguous; language detection confidence may be low."
         )
 
-    name = ALL_LANGUAGE_NAMES.get(code, code.upper() if code != "unknown" else "Unknown")
+    name = ALL_LANGUAGE_NAMES.get(
+        code,
+        code.upper() if code != "unknown" else "Language not detected",
+    )
     return code, name, conf, warnings
 
 
@@ -638,7 +644,7 @@ def analyze_multilingual_text(
         if model_error:
             return (
                 _build_response(
-                    status="error",
+                    status="too_short",
                     original_text=raw_text,
                     detected_language=detected_language,
                     translation_used=False,
@@ -706,7 +712,7 @@ def analyze_multilingual_text(
     if model_error:
         return (
             _build_response(
-                status="error",
+                status="too_short",
                 original_text=raw_text,
                 detected_language=detected_language,
                 translation_used=True,

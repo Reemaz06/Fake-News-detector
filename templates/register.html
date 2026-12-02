@@ -1,74 +1,105 @@
 {% extends "base.html" %}
 
-{% block title %}Register | TruthCheck{% endblock %}
+{% block title %}Register | TruthCheck AI{% endblock %}
 
 {% block content %}
-<section class="card form-card">
-    <h1>Create an Account</h1>
-    <p class="form-subtitle">Register to analyze news articles and track your prediction history.</p>
-
-    {% if error %}
-        <div class="alert alert-error">{{ error }}</div>
-    {% endif %}
-
-    <form method="POST" action="{{ url_for('register') }}" novalidate>
-        <div class="form-group">
-            <label for="name">Full Name</label>
-            <input
-                type="text"
-                id="name"
-                name="name"
-                class="form-control"
-                value="{{ name }}"
-                placeholder="Enter your full name"
-                required
-            >
+<section class="auth-wrap">
+    <div class="auth-card">
+        <div class="auth-brand-top">
+            <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" class="brand-icon" width="28" height="28">
+            <span class="brand-text">TruthCheck <span class="brand-ai">AI</span></span>
         </div>
 
-        <div class="form-group">
-            <label for="email">Email Address</label>
-            <input
-                type="email"
-                id="email"
-                name="email"
-                class="form-control"
-                value="{{ email }}"
-                placeholder="you@example.com"
-                required
-            >
-        </div>
+        <h1>Create your account</h1>
+        <p class="form-subtitle">Get started with multilingual news credibility analysis and history tracking.</p>
 
-        <div class="form-group">
-            <label for="password">Password</label>
-            <input
-                type="password"
-                id="password"
-                name="password"
-                class="form-control"
-                placeholder="At least 6 characters"
-                minlength="6"
-                required
-            >
-        </div>
+        {% if error %}
+            <div class="alert alert-error" role="alert">{{ error }}</div>
+        {% endif %}
 
-        <div class="form-group">
-            <label for="confirm_password">Confirm Password</label>
-            <input
-                type="password"
-                id="confirm_password"
-                name="confirm_password"
-                class="form-control"
-                placeholder="Re-enter your password"
-                minlength="6"
-                required
-            >
-        </div>
+        <form method="POST" action="{{ url_for('register') }}" novalidate>
+            <div class="form-group">
+                <label for="name">Full Name</label>
+                <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    class="form-control"
+                    value="{{ name }}"
+                    placeholder="Enter your full name"
+                    autocomplete="name"
+                    required
+                >
+            </div>
 
-        <button type="submit" class="btn btn-primary btn-block">Register</button>
-    </form>
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    class="form-control"
+                    value="{{ email }}"
+                    placeholder="you@example.com"
+                    autocomplete="email"
+                    required
+                >
+            </div>
 
-    <p class="form-footer">
-        Already have an account? <a href="{{ url_for('login') }}">Login here</a>.
-    </p>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <div class="password-wrapper">
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        class="form-control"
+                        placeholder="At least 6 characters"
+                        minlength="6"
+                        autocomplete="new-password"
+                        required
+                    >
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        data-target="password"
+                        aria-label="Show password"
+                    >
+                        Show
+                    </button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="confirm_password">Confirm Password</label>
+                <div class="password-wrapper">
+                    <input
+                        type="password"
+                        id="confirm_password"
+                        name="confirm_password"
+                        class="form-control"
+                        placeholder="Re-enter your password"
+                        minlength="6"
+                        autocomplete="new-password"
+                        required
+                    >
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        data-target="confirm_password"
+                        aria-label="Show confirm password"
+                    >
+                        Show
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Register</button>
+        </form>
+
+        <p class="form-footer">
+            Already have an account? <a href="{{ url_for('login') }}">Sign in</a>
+        </p>
+    </div>
 </section>
 {% endblock %}

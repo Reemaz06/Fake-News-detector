@@ -6,8 +6,10 @@ venv/
 .venv/
 .env
 
-# Large Kaggle dataset CSVs (place locally in data/ to retrain)
+# Large Kaggle & external datasets (place locally in data/ or run prepare_datasets.py)
 data/*.csv
+data/external/
 
 # Local SQLite database (auto-created at runtime)
 truthcheck.db
+*.zip

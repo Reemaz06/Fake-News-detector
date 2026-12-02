@@ -7,6 +7,7 @@ accurately, and extracts readable article text using BeautifulSoup.
 """
 
 import ipaddress
+import json
 import re
 import socket
 from urllib.parse import urljoin, urlparse
@@ -167,14 +168,15 @@ def _extract_article_text(html_text):
     return body
 
 
-def fetch_article_from_url(raw_url):
+def _fetch_article_impl(raw_url):
     """
     Validate URL, safely fetch content with SSRF/size/timeout guards, decode UTF-8/charset,
-    and extract article text. Returns (extracted_text, final_url, error_message, http_status).
+    and extract article text + source metadata.
+    Returns (extracted_text, final_url, source_info, error_message, http_status).
     """
     current_url, validation_err = _validate_public_url(raw_url)
     if validation_err:
-        return None, None, validation_err, 400
+        return None, None, None, validation_err, 400
 
     response = None
     try:
@@ -191,20 +193,21 @@ def fetch_article_from_url(raw_url):
                 location = response.headers.get("Location", "")
                 response.close()
                 if not location:
-                    return None, None, "The URL redirected to an invalid location.", 400
+                    return None, None, None, "The URL redirected to an invalid location.", 400
                 next_url = urljoin(current_url, location)
                 current_url, redirect_err = _validate_public_url(next_url)
                 if redirect_err:
-                    return None, None, redirect_err, 400
+                    return None, None, None, redirect_err, 400
                 continue
             break
         else:
-            return None, None, "Too many redirects while fetching this URL.", 400
+            return None, None, None, "Too many redirects while fetching this URL.", 400
 
         if response.status_code in (401, 402, 403):
             return (
                 None,
                 current_url,
+                None,
                 "This website blocked automated access or requires a subscription/login (paywall).",
                 422,
             )
@@ -212,6 +215,7 @@ def fetch_article_from_url(raw_url):
             return (
                 None,
                 current_url,
+                None,
                 f"Could not fetch the URL (website returned HTTP {response.status_code}).",
                 502,
             )
@@ -223,6 +227,7 @@ def fetch_article_from_url(raw_url):
             return (
                 None,
                 current_url,
+                None,
                 "The URL does not point to a readable HTML or text article.",
                 400,
             )
@@ -237,6 +242,7 @@ def fetch_article_from_url(raw_url):
                 return (
                     None,
                     current_url,
+                    None,
                     "The target webpage is too large to analyze (limit: 5 MB).",
                     400,
                 )
@@ -244,13 +250,13 @@ def fetch_article_from_url(raw_url):
 
         raw_bytes = b"".join(chunks)
         if not raw_bytes:
-            return None, current_url, "The webpage returned an empty response.", 400
+            return None, current_url, None, "The webpage returned an empty response.", 400
 
         decoded = _decode_response_bytes(raw_bytes, response)
     except requests.Timeout:
-        return None, current_url, "Timed out while fetching the URL. Please try again.", 504
+        return None, current_url, None, "Timed out while fetching the URL. Please try again.", 504
     except requests.RequestException:
-        return None, current_url, "Could not connect to the website. Please check the URL.", 502
+        return None, current_url, None, "Could not connect to the website. Please check the URL.", 502
     finally:
         if response is not None:
             response.close()
@@ -261,6 +267,7 @@ def fetch_article_from_url(raw_url):
         return (
             None,
             current_url,
+            None,
             "This page appears to be behind a paywall or login wall.",
             422,
         )
@@ -269,8 +276,97 @@ def fetch_article_from_url(raw_url):
         return (
             None,
             current_url,
+            None,
             "Could not extract readable article text from this webpage.",
             400,
         )
 
-    return extracted, current_url, None, 200
+    source_info = extract_source_metadata(current_url, decoded)
+    return extracted, current_url, source_info, None, 200
+
+
+def _extract_publisher_from_jsonld(soup):
+    """Extract factual publisher name from JSON-LD structured data if present."""
+    for script in soup.find_all("script", attrs={"type": "application/ld+json"}):
+        raw = script.string or script.get_text()
+        if not raw or not raw.strip():
+            continue
+        try:
+            payload = json.loads(raw)
+        except Exception:
+            continue
+
+        candidates = payload if isinstance(payload, list) else [payload]
+        for item in candidates:
+            if not isinstance(item, dict):
+                continue
+            graph = item.get("@graph")
+            nodes = graph if isinstance(graph, list) else [item]
+            for node in nodes:
+                if not isinstance(node, dict):
+                    continue
+                pub = node.get("publisher")
+                if isinstance(pub, dict) and isinstance(pub.get("name"), str) and pub["name"].strip():
+                    return " ".join(pub["name"].split())[:80]
+                if node.get("@type") in ("NewsMediaOrganization", "Organization") and isinstance(node.get("name"), str):
+                    if node["name"].strip():
+                        return " ".join(node["name"].split())[:80]
+    return None
+
+
+def extract_source_metadata(final_url, html_text=None):
+    """
+    Extract factual domain and site name metadata from the fetched URL/HTML.
+    Never invents or guesses a source name when page metadata does not declare one.
+    """
+    if not final_url:
+        return {"available": False, "name": None, "domain": None, "url": None}
+
+    parsed = urlparse(final_url)
+    hostname = (parsed.hostname or "").strip().lower()
+    domain = hostname[4:] if hostname.startswith("www.") else hostname
+    if not domain:
+        return {"available": False, "name": None, "domain": None, "url": final_url}
+
+    site_name = None
+    if html_text:
+        soup = BeautifulSoup(html_text, "html.parser")
+        meta_selectors = (
+            ("property", "og:site_name"),
+            ("name", "og:site_name"),
+            ("name", "application-name"),
+            ("name", "publisher"),
+        )
+        for attr, val in meta_selectors:
+            tag = soup.find("meta", attrs={attr: val})
+            content = (tag.get("content") or "").strip() if tag else ""
+            if content:
+                site_name = " ".join(content.split())[:80]
+                break
+
+        if not site_name:
+            site_name = _extract_publisher_from_jsonld(soup)
+
+    return {
+        "available": True,
+        "name": site_name,
+        "domain": domain,
+        "url": final_url,
+    }
+
+
+def fetch_article_with_source(raw_url):
+    """
+    Validate URL, fetch content, extract text and factual source metadata.
+    Returns (extracted_text, final_url, source_info, error_message, http_status).
+    """
+    return _fetch_article_impl(raw_url)
+
+
+def fetch_article_from_url(raw_url):
+    """
+    Backward-compatible 4-tuple wrapper around fetch_article_with_source.
+    Returns (extracted_text, final_url, error_message, http_status).
+    """
+    extracted, final_url, _source_info, err_msg, status_code = _fetch_article_impl(raw_url)
+    return extracted, final_url, err_msg, status_code
