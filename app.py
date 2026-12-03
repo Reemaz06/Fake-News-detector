@@ -264,14 +264,14 @@ def detect():
     return render_template("detect.html", model_ready=model_ready, stats=stats)
 
 
-def _predict_english_text(english_text):
+def _predict_english_text(english_text, min_clean_words=5, min_nnz=3):
     """
     Run the trained TF-IDF + classifier pipeline on previously unseen English text.
     Never checks training datasets for matches; transforms new text directly.
     Returns (label, confidence, error_message).
     """
     cleaned_text = clean_text(english_text)
-    if not cleaned_text or len(cleaned_text.split()) < 5:
+    if not cleaned_text or len(cleaned_text.split()) < min_clean_words:
         return (
             None,
             None,
@@ -279,7 +279,7 @@ def _predict_english_text(english_text):
         )
 
     features = vectorizer.transform([cleaned_text])
-    if features.nnz < 3:
+    if features.nnz < min_nnz:
         return (
             None,
             None,
@@ -443,8 +443,8 @@ def analyze_image():
 
         result, status_code = analyze_multilingual_text(
             raw_text=extracted_text,
-            predict_fn=_predict_english_text,
-            min_word_count=MIN_WORD_COUNT,
+            predict_fn=lambda txt: _predict_english_text(txt, min_clean_words=2, min_nnz=2),
+            min_word_count=1,
             max_text_length=MAX_TEXT_LENGTH,
             source_lang=selected_lang,
         )
@@ -525,8 +525,8 @@ def analyze_url():
 
         result, status_code = analyze_multilingual_text(
             raw_text=extracted_text,
-            predict_fn=_predict_english_text,
-            min_word_count=MIN_WORD_COUNT,
+            predict_fn=lambda txt: _predict_english_text(txt, min_clean_words=2, min_nnz=2),
+            min_word_count=1,
             max_text_length=MAX_TEXT_LENGTH,
             source_lang=selected_lang,
         )
@@ -592,8 +592,8 @@ def analyze_file():
 
         result, status_code = analyze_multilingual_text(
             raw_text=extracted_text,
-            predict_fn=_predict_english_text,
-            min_word_count=MIN_WORD_COUNT,
+            predict_fn=lambda txt: _predict_english_text(txt, min_clean_words=2, min_nnz=2),
+            min_word_count=1,
             max_text_length=MAX_TEXT_LENGTH,
             source_lang=selected_lang,
         )
