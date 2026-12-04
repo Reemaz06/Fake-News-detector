@@ -150,4 +150,8 @@
     .hero-secondary-link {
         justify-content: center;
     }
+
+    .password-rules-list {
+        grid-template-columns: 1fr;
+    }
 }

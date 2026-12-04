@@ -29,8 +29,511 @@ document.addEventListener("DOMContentLoaded", function () {
             input.type = isPassword ? "text" : "password";
             btn.textContent = isPassword ? "Hide" : "Show";
             btn.setAttribute("aria-label", isPassword ? "Hide password" : "Show password");
+            btn.setAttribute("aria-pressed", String(isPassword));
         });
     });
+
+    // 2b. Shared Login, Register & Email Verification client-side validation (mirrored server-side)
+    const EMAIL_PATTERN = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
+    const NAME_PATTERN = /^[\p{L}]+(?:[ .'-]+[\p{L}]+)*\.?$/u;
+    const SPECIAL_CHAR_PATTERN = /[^A-Za-z0-9\s]/;
+    const TYPO_EMAIL_DOMAINS = {
+        "gmail.cm": "gmail.com",
+        "gmail.co": "gmail.com",
+        "gmail.con": "gmail.com",
+        "gmail.cmo": "gmail.com",
+        "gmail.om": "gmail.com",
+        "gmail.ocm": "gmail.com",
+        "gmail.comm": "gmail.com",
+        "gmail.coom": "gmail.com",
+        "gmail.cim": "gmail.com",
+        "gmail.vom": "gmail.com",
+        "gamil.com": "gmail.com",
+        "gamil.cm": "gmail.com",
+        "gmial.com": "gmail.com",
+        "gmial.cm": "gmail.com",
+        "gmai.com": "gmail.com",
+        "gmai.cm": "gmail.com",
+        "gnail.com": "gmail.com",
+        "gnail.cm": "gmail.com",
+        "gmaill.com": "gmail.com",
+        "gmaill.cm": "gmail.com",
+        "gmal.com": "gmail.com",
+        "gmal.cm": "gmail.com",
+        "yahoo.cm": "yahoo.com",
+        "yahoo.con": "yahoo.com",
+        "yahoo.cmo": "yahoo.com",
+        "yahoo.om": "yahoo.com",
+        "yaho.com": "yahoo.com",
+        "yaho.cm": "yahoo.com",
+        "yhoo.com": "yahoo.com",
+        "yhoo.cm": "yahoo.com",
+        "yahooo.com": "yahoo.com",
+        "hotmail.cm": "hotmail.com",
+        "hotmail.con": "hotmail.com",
+        "hotmail.cmo": "hotmail.com",
+        "hotmai.com": "hotmail.com",
+        "hotmai.cm": "hotmail.com",
+        "hotmal.com": "hotmail.com",
+        "hotmal.cm": "hotmail.com",
+        "hotmial.com": "hotmail.com",
+        "outlook.cm": "outlook.com",
+        "outlook.con": "outlook.com",
+        "outlook.cmo": "outlook.com",
+        "outlok.com": "outlook.com",
+        "outlok.cm": "outlook.com",
+        "outllok.com": "outlook.com",
+        "outloo.com": "outlook.com",
+        "icloud.cm": "icloud.com",
+        "icloud.con": "icloud.com",
+        "iclod.com": "icloud.com",
+        "iclod.cm": "icloud.com",
+        "live.cm": "live.com",
+        "live.con": "live.com",
+        "protonmail.cm": "protonmail.com",
+        "protonmail.con": "protonmail.com",
+        "proton.cm": "proton.me",
+        "proton.con": "proton.me",
+    };
+    const REAL_PROVIDER_DOMAINS = new Set([
+        "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "yahoo.co.uk",
+        "hotmail.com", "hotmail.co.uk", "outlook.com", "live.com", "msn.com",
+        "icloud.com", "me.com", "mac.com", "aol.com", "zoho.com", "proton.me",
+        "protonmail.com", "mail.com", "email.com", "ymail.com", "gmx.com",
+        "fastmail.com", "tutanota.com",
+    ]);
+    const MAJOR_PROVIDER_STEMS = {
+        gmail: "gmail.com",
+        yahoo: "yahoo.com",
+        hotmail: "hotmail.com",
+        outlook: "outlook.com",
+        icloud: "icloud.com",
+        protonmail: "protonmail.com",
+    };
+    const INVALID_TYPO_TLDS = new Set([
+        "con", "cmo", "comm", "coom", "ocm", "cim", "vom", "om", "cmn",
+        "orgg", "nett", "eddu", "gmai", "yaho", "local", "localhost",
+        "internal", "invalid", "test", "example",
+    ]);
+
+    function normalizeFullName(value) {
+        return String(value || "").trim().replace(/\s+/g, " ");
+    }
+
+    function damerauLevenshtein(a, b) {
+        const la = a.length;
+        const lb = b.length;
+        const dp = Array.from({ length: la + 1 }, () => new Array(lb + 1).fill(0));
+        for (let i = 0; i <= la; i += 1) dp[i][0] = i;
+        for (let j = 0; j <= lb; j += 1) dp[0][j] = j;
+        for (let i = 1; i <= la; i += 1) {
+            for (let j = 1; j <= lb; j += 1) {
+                const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+                dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+                if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+                    dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + cost);
+                }
+            }
+        }
+        return dp[la][lb];
+    }
+
+    function getEmailValidationError(value) {
+        const email = String(value || "").trim().toLowerCase();
+        if (!email || email.length > 120 || !EMAIL_PATTERN.test(email)) {
+            return "Please enter a valid email address.";
+        }
+        const parts = email.split("@");
+        const localPart = parts[0];
+        const domain = parts[1] || "";
+        if (!localPart || localPart.startsWith(".") || localPart.endsWith(".") || localPart.indexOf("..") !== -1) {
+            return "Please enter a valid email address.";
+        }
+        const domainLabels = domain.split(".");
+        const tld = domainLabels[domainLabels.length - 1] || "";
+        if (!/^[a-z]{2,63}$/.test(tld) || INVALID_TYPO_TLDS.has(tld)) {
+            return "Please enter a valid email address.";
+        }
+        if (TYPO_EMAIL_DOMAINS[domain]) {
+            return "Please enter a valid email address (did you mean @" + TYPO_EMAIL_DOMAINS[domain] + "?).";
+        }
+        if (domain.startsWith("gmail.") && domain !== "gmail.com" && domain !== "googlemail.com") {
+            return "Please enter a valid email address (did you mean @gmail.com?).";
+        }
+        if (domainLabels.length === 2 && !REAL_PROVIDER_DOMAINS.has(domain)) {
+            const stem = domainLabels[0];
+            for (const [targetStem, targetDomain] of Object.entries(MAJOR_PROVIDER_STEMS)) {
+                const dist = damerauLevenshtein(stem, targetStem);
+                if (dist === 1 || (dist === 0 && (targetStem === "gmail" || targetStem === "icloud" || targetStem === "protonmail"))) {
+                    return "Please enter a valid email address (did you mean @" + targetDomain + "?).";
+                }
+            }
+        }
+        return "";
+    }
+
+    function isValidEmailAddress(value) {
+        return getEmailValidationError(value) === "";
+    }
+
+    function isValidFullName(value) {
+        const name = normalizeFullName(value);
+        return name.length >= 2 && name.length <= 100 && NAME_PATTERN.test(name);
+    }
+
+    function evaluatePasswordRules(password) {
+        const pw = String(password || "");
+        return {
+            length: pw.length >= 8,
+            upper: /[A-Z]/.test(pw),
+            lower: /[a-z]/.test(pw),
+            number: /[0-9]/.test(pw),
+            special: SPECIAL_CHAR_PATTERN.test(pw),
+        };
+    }
+
+    function getPasswordValidationError(password) {
+        const rules = evaluatePasswordRules(password);
+        if (!rules.length) return "Password must be at least 8 characters long.";
+        if (!rules.upper) return "Password must include at least one uppercase letter (A-Z).";
+        if (!rules.lower) return "Password must include at least one lowercase letter (a-z).";
+        if (!rules.number) return "Password must include at least one number (0-9).";
+        if (!rules.special) return "Password must include at least one special character (such as @, #, $, !).";
+        return "";
+    }
+
+    function setFieldValidationState(inputEl, errorEl, message) {
+        if (!inputEl || !errorEl) return true;
+        if (message) {
+            inputEl.classList.add("is-invalid");
+            inputEl.setAttribute("aria-invalid", "true");
+            errorEl.textContent = message;
+            errorEl.hidden = false;
+            return false;
+        }
+        inputEl.classList.remove("is-invalid");
+        inputEl.removeAttribute("aria-invalid");
+        errorEl.textContent = "";
+        errorEl.hidden = true;
+        return true;
+    }
+
+    const loginForm = document.getElementById("loginForm");
+    if (loginForm) {
+        const loginEmail = document.getElementById("email");
+        const loginPassword = document.getElementById("password");
+        const loginEmailError = document.getElementById("loginEmailError");
+        const loginPasswordError = document.getElementById("loginPasswordError");
+        const hasServerError = loginForm.getAttribute("data-has-error") === "true";
+        let userInteracted = false;
+
+        function clearLoginInputs(clearEmail) {
+            if (clearEmail && loginEmail) {
+                loginEmail.value = "";
+            }
+            if (loginPassword) {
+                loginPassword.value = "";
+            }
+        }
+
+        function guardAgainstBrowserAutofill(inputEl) {
+            if (!inputEl) return;
+            inputEl.readOnly = true;
+            const unlock = function () {
+                userInteracted = true;
+                inputEl.readOnly = false;
+            };
+            inputEl.addEventListener("pointerdown", unlock, { once: true });
+            inputEl.addEventListener("touchstart", unlock, { once: true });
+            inputEl.addEventListener("focus", unlock, { once: true });
+            inputEl.addEventListener("keydown", unlock, { once: true });
+        }
+
+        if (!hasServerError) {
+            clearLoginInputs(true);
+            guardAgainstBrowserAutofill(loginEmail);
+            guardAgainstBrowserAutofill(loginPassword);
+        } else {
+            clearLoginInputs(false);
+            guardAgainstBrowserAutofill(loginPassword);
+        }
+
+        // Defeat delayed browser password-manager autofill before user interaction.
+        [80, 300].forEach(function (delayMs) {
+            window.setTimeout(function () {
+                if (!userInteracted) {
+                    clearLoginInputs(!hasServerError);
+                }
+            }, delayMs);
+        });
+
+        window.addEventListener("pageshow", function (event) {
+            if (event.persisted || !hasServerError) {
+                userInteracted = false;
+                clearLoginInputs(true);
+                if (loginEmail && document.activeElement !== loginEmail) {
+                    guardAgainstBrowserAutofill(loginEmail);
+                }
+                if (loginPassword && document.activeElement !== loginPassword) {
+                    guardAgainstBrowserAutofill(loginPassword);
+                }
+            }
+        });
+
+        function validateLoginEmail() {
+            const val = loginEmail ? loginEmail.value.trim() : "";
+            if (!val) {
+                return setFieldValidationState(loginEmail, loginEmailError, "Please enter your email address.");
+            }
+            const emailErr = getEmailValidationError(val);
+            if (emailErr) {
+                return setFieldValidationState(loginEmail, loginEmailError, emailErr);
+            }
+            return setFieldValidationState(loginEmail, loginEmailError, "");
+        }
+
+        function validateLoginPassword() {
+            const val = loginPassword ? loginPassword.value : "";
+            if (!val) {
+                return setFieldValidationState(loginPassword, loginPasswordError, "Please enter your password.");
+            }
+            return setFieldValidationState(loginPassword, loginPasswordError, "");
+        }
+
+        if (loginEmail) {
+            loginEmail.addEventListener("input", function () {
+                if (loginEmail.classList.contains("is-invalid")) validateLoginEmail();
+            });
+            loginEmail.addEventListener("blur", function () {
+                if (loginEmail.value.trim()) validateLoginEmail();
+            });
+        }
+
+        if (loginPassword) {
+            loginPassword.addEventListener("input", function () {
+                if (loginPassword.classList.contains("is-invalid")) validateLoginPassword();
+            });
+        }
+
+        loginForm.addEventListener("submit", function (e) {
+            const okEmail = validateLoginEmail();
+            const okPass = validateLoginPassword();
+            if (!okEmail || !okPass) {
+                e.preventDefault();
+                if (!okEmail && loginEmail) {
+                    loginEmail.focus();
+                } else if (!okPass && loginPassword) {
+                    loginPassword.focus();
+                }
+            }
+        });
+    }
+
+    const registerForm = document.getElementById("registerForm");
+    if (registerForm) {
+        const regName = document.getElementById("name");
+        const regEmail = document.getElementById("email");
+        const regPassword = document.getElementById("password");
+        const regConfirm = document.getElementById("confirm_password");
+
+        const regNameError = document.getElementById("registerNameError");
+        const regEmailError = document.getElementById("registerEmailError");
+        const regPasswordError = document.getElementById("registerPasswordError");
+        const regConfirmError = document.getElementById("registerConfirmError");
+        const ruleElements = document.querySelectorAll("#passwordRequirements .password-rule[data-rule]");
+
+        let submitAttempted = false;
+
+        function updatePasswordChecklist(markUnmet) {
+            if (!regPassword) return;
+            const pw = regPassword.value;
+            const rules = evaluatePasswordRules(pw);
+            ruleElements.forEach(function (el) {
+                const key = el.getAttribute("data-rule");
+                const met = Boolean(rules[key]);
+                el.classList.toggle("is-met", met);
+                el.classList.toggle("is-unmet", Boolean(markUnmet && !met));
+            });
+        }
+
+        function validateRegName() {
+            const normalized = normalizeFullName(regName ? regName.value : "");
+            if (!normalized) {
+                return setFieldValidationState(regName, regNameError, "Full name is required.");
+            }
+            if (!isValidFullName(normalized)) {
+                return setFieldValidationState(
+                    regName,
+                    regNameError,
+                    "Please enter a valid full name using letters only (2-100 characters)."
+                );
+            }
+            return setFieldValidationState(regName, regNameError, "");
+        }
+
+        function validateRegEmail() {
+            const val = regEmail ? regEmail.value.trim() : "";
+            const emailErr = getEmailValidationError(val);
+            if (emailErr) {
+                return setFieldValidationState(regEmail, regEmailError, emailErr);
+            }
+            return setFieldValidationState(regEmail, regEmailError, "");
+        }
+
+        function validateRegPassword() {
+            const msg = getPasswordValidationError(regPassword ? regPassword.value : "");
+            updatePasswordChecklist(submitAttempted || Boolean(msg && regPassword && regPassword.value.length > 0));
+            return setFieldValidationState(regPassword, regPasswordError, msg);
+        }
+
+        function validateRegConfirm() {
+            const pw = regPassword ? regPassword.value : "";
+            const confirm = regConfirm ? regConfirm.value : "";
+            if (!confirm) {
+                return setFieldValidationState(regConfirm, regConfirmError, "Please confirm your password.");
+            }
+            if (pw !== confirm) {
+                return setFieldValidationState(regConfirm, regConfirmError, "Passwords do not match.");
+            }
+            return setFieldValidationState(regConfirm, regConfirmError, "");
+        }
+
+        if (regName) {
+            regName.addEventListener("blur", function () {
+                regName.value = normalizeFullName(regName.value);
+                if (regName.value || submitAttempted) validateRegName();
+            });
+            regName.addEventListener("input", function () {
+                if (regName.classList.contains("is-invalid")) validateRegName();
+            });
+        }
+
+        if (regEmail) {
+            regEmail.addEventListener("blur", function () {
+                regEmail.value = regEmail.value.trim();
+                if (regEmail.value || submitAttempted) validateRegEmail();
+            });
+            regEmail.addEventListener("input", function () {
+                if (regEmail.classList.contains("is-invalid")) validateRegEmail();
+            });
+        }
+
+        if (regPassword) {
+            regPassword.addEventListener("input", function () {
+                updatePasswordChecklist(submitAttempted);
+                if (regPassword.classList.contains("is-invalid") || submitAttempted) {
+                    validateRegPassword();
+                }
+                if (regConfirm && (regConfirm.value.length > 0 || regConfirm.classList.contains("is-invalid"))) {
+                    validateRegConfirm();
+                }
+            });
+            regPassword.addEventListener("blur", function () {
+                if (regPassword.value.length > 0 || submitAttempted) {
+                    validateRegPassword();
+                }
+            });
+        }
+
+        if (regConfirm) {
+            regConfirm.addEventListener("input", function () {
+                if (regConfirm.value.length > 0 || regConfirm.classList.contains("is-invalid") || submitAttempted) {
+                    validateRegConfirm();
+                }
+            });
+            regConfirm.addEventListener("blur", function () {
+                if (regConfirm.value.length > 0 || submitAttempted) {
+                    validateRegConfirm();
+                }
+            });
+        }
+
+        registerForm.addEventListener("submit", function (e) {
+            submitAttempted = true;
+            if (regName) regName.value = normalizeFullName(regName.value);
+            if (regEmail) regEmail.value = regEmail.value.trim();
+
+            const okName = validateRegName();
+            const okEmail = validateRegEmail();
+            const okPass = validateRegPassword();
+            const okConfirm = validateRegConfirm();
+
+            if (!okName || !okEmail || !okPass || !okConfirm) {
+                e.preventDefault();
+                if (!okName && regName) regName.focus();
+                else if (!okEmail && regEmail) regEmail.focus();
+                else if (!okPass && regPassword) regPassword.focus();
+                else if (!okConfirm && regConfirm) regConfirm.focus();
+            }
+        });
+    }
+
+    const verifyEmailForm = document.getElementById("verifyEmailForm");
+    if (verifyEmailForm) {
+        const verifyEmailInput = document.getElementById("verifyEmailInput");
+        const otpInput = document.getElementById("otpInput");
+        const verifyEmailError = document.getElementById("verifyEmailError");
+        const verifyOtpError = document.getElementById("verifyOtpError");
+        const resendForm = document.getElementById("resendVerificationForm");
+        const resendEmailHidden = document.getElementById("resendEmailHidden");
+
+        function syncResendEmail() {
+            if (verifyEmailInput && resendEmailHidden) {
+                resendEmailHidden.value = verifyEmailInput.value.trim();
+            }
+        }
+
+        function validateVerifyEmail() {
+            const val = verifyEmailInput ? verifyEmailInput.value.trim() : "";
+            const emailErr = getEmailValidationError(val);
+            return setFieldValidationState(verifyEmailInput, verifyEmailError, emailErr);
+        }
+
+        function validateVerifyOtp() {
+            const otpVal = otpInput ? otpInput.value.replace(/\s+/g, "") : "";
+            if (!/^[0-9]{6}$/.test(otpVal)) {
+                return setFieldValidationState(otpInput, verifyOtpError, "Please enter the 6-digit verification code.");
+            }
+            return setFieldValidationState(otpInput, verifyOtpError, "");
+        }
+
+        if (verifyEmailInput) {
+            verifyEmailInput.addEventListener("input", function () {
+                syncResendEmail();
+                if (verifyEmailInput.classList.contains("is-invalid")) validateVerifyEmail();
+            });
+            syncResendEmail();
+        }
+
+        if (otpInput) {
+            otpInput.addEventListener("input", function () {
+                otpInput.value = otpInput.value.replace(/[^0-9]/g, "").slice(0, 6);
+                if (otpInput.classList.contains("is-invalid")) validateVerifyOtp();
+            });
+        }
+
+        verifyEmailForm.addEventListener("submit", function (e) {
+            if (verifyEmailInput) verifyEmailInput.value = verifyEmailInput.value.trim();
+            syncResendEmail();
+            const okEmail = validateVerifyEmail();
+            const okOtp = validateVerifyOtp();
+            if (!okEmail || !okOtp) {
+                e.preventDefault();
+                if (!okEmail && verifyEmailInput) verifyEmailInput.focus();
+                else if (!okOtp && otpInput) otpInput.focus();
+            }
+        });
+
+        if (resendForm) {
+            resendForm.addEventListener("submit", function (e) {
+                syncResendEmail();
+                if (!validateVerifyEmail()) {
+                    e.preventDefault();
+                    if (verifyEmailInput) verifyEmailInput.focus();
+                }
+            });
+        }
+    }
 
     // 3. Detect workspace logic
     const predictForm = document.getElementById("predictForm");

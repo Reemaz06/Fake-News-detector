@@ -17,6 +17,7 @@ import os
 import sqlite3
 import sys
 import tempfile
+from unittest.mock import patch
 
 from PIL import Image, ImageDraw, ImageFont
 import pytest
@@ -142,20 +143,32 @@ def client_env():
         app_module.vectorizer = vec
 
     client = app_module.app.test_client()
-    r_reg = client.post(
-        "/register",
-        data={
-            "name": "Test User",
-            "email": "tester@example.com",
-            "password": "password123",
-            "confirm_password": "password123",
-        },
+    captured_otp = {}
+
+    def _capture_otp(*, recipient_email, recipient_name, otp, expires_minutes=10, config=None):
+        captured_otp["code"] = otp
+
+    with patch.object(app_module, "send_verification_otp_email", side_effect=_capture_otp):
+        r_reg = client.post(
+            "/register",
+            data={
+                "name": "Test User",
+                "email": "tester@example.com",
+                "password": "Password123!",
+                "confirm_password": "Password123!",
+            },
+            follow_redirects=True,
+        )
+    assert r_reg.status_code == 200
+    r_ver = client.post(
+        "/verify-email",
+        data={"email": "tester@example.com", "otp": captured_otp["code"]},
         follow_redirects=True,
     )
-    assert r_reg.status_code == 200
+    assert r_ver.status_code == 200
     r_log = client.post(
         "/login",
-        data={"email": "tester@example.com", "password": "password123"},
+        data={"email": "tester@example.com", "password": "Password123!"},
         follow_redirects=True,
     )
     assert r_log.status_code == 200

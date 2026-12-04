@@ -12,6 +12,7 @@ import os
 import sqlite3
 import sys
 import tempfile
+from unittest.mock import patch
 
 import docx
 from PIL import Image, ImageDraw, ImageFont
@@ -128,19 +129,30 @@ def file_client():
     assert "model_v2.pkl" in app_module.MODEL_PATH
 
     client = app_module.app.test_client()
+    captured_otp = {}
+
+    def _capture_otp(*, recipient_email, recipient_name, otp, expires_minutes=10, config=None):
+        captured_otp["code"] = otp
+
+    with patch.object(app_module, "send_verification_otp_email", side_effect=_capture_otp):
+        client.post(
+            "/register",
+            data={
+                "name": "File Tester",
+                "email": "files@example.com",
+                "password": "Password123!",
+                "confirm_password": "Password123!",
+            },
+            follow_redirects=True,
+        )
     client.post(
-        "/register",
-        data={
-            "name": "File Tester",
-            "email": "files@example.com",
-            "password": "password123",
-            "confirm_password": "password123",
-        },
+        "/verify-email",
+        data={"email": "files@example.com", "otp": captured_otp["code"]},
         follow_redirects=True,
     )
     client.post(
         "/login",
-        data={"email": "files@example.com", "password": "password123"},
+        data={"email": "files@example.com", "password": "Password123!"},
         follow_redirects=True,
     )
     try:
@@ -158,7 +170,11 @@ def test_detect_page_has_file_upload_and_reliability_note(file_client):
     assert "Best suited for political and general news articles." in html
 
     about_html = file_client["client"].get("/about").data.decode("utf-8")
-    assert "TruthCheck uses machine learning to predict whether a news article resembles real or fake news patterns learned from its training datasets." in about_html
+    assert "Limitations and Responsible Use" in about_html
+    assert (
+        "TruthCheck AI provides machine-learning-based predictions and does not independently verify every news claim."
+        in about_html
+    )
 
 
 def test_unseen_articles_and_irrelevant_input_guard(file_client):

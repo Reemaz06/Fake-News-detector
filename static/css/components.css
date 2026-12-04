@@ -146,6 +146,52 @@
     box-shadow: 0 0 0 3px var(--blue-soft);
 }
 
+.form-control.is-invalid {
+    border-color: var(--brand-red);
+}
+
+.form-control.is-invalid:focus {
+    border-color: var(--brand-red);
+    box-shadow: 0 0 0 3px var(--brand-red-soft);
+}
+
+.input-with-icon {
+    position: relative;
+}
+
+.input-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    pointer-events: none;
+    transition: color 0.15s ease;
+}
+
+.input-with-icon .form-control {
+    padding-left: 38px;
+}
+
+.input-with-icon:focus-within .input-icon {
+    color: var(--blue);
+}
+
+.input-with-icon:has(.form-control.is-invalid) .input-icon {
+    color: var(--brand-red);
+}
+
+.field-error {
+    margin: 6px 0 0;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--brand-red);
+    line-height: 1.4;
+}
+
 textarea.form-control {
     resize: vertical;
     min-height: 210px;
@@ -201,7 +247,7 @@ textarea.form-control {
 
 /* ---------- Centered Auth Card ---------- */
 .auth-wrap {
-    max-width: 440px;
+    max-width: 460px;
     margin: 24px auto;
 }
 
@@ -263,6 +309,67 @@ textarea.form-control {
     color: var(--blue);
 }
 
+.password-rules {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background-color: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.password-rules-title {
+    margin: 0 0 6px;
+    font-size: 0.79rem;
+    font-weight: 600;
+    color: var(--navy);
+}
+
+.password-rules-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+}
+
+.password-rule {
+    position: relative;
+    padding-left: 16px;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+    transition: color 0.15s ease;
+}
+
+.password-rule::before {
+    content: "\2022";
+    position: absolute;
+    left: 2px;
+    top: 0;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.password-rule.is-met {
+    color: var(--real);
+    font-weight: 500;
+}
+
+.password-rule.is-met::before {
+    content: "\2713";
+    left: 0;
+    color: var(--real);
+}
+
+.password-rule.is-unmet {
+    color: var(--brand-red);
+}
+
+.password-rule.is-unmet::before {
+    color: var(--brand-red);
+}
+
 .form-footer {
     margin: 18px 0 0;
     padding-top: 16px;
@@ -270,6 +377,45 @@ textarea.form-control {
     text-align: center;
     font-size: 0.89rem;
     color: var(--text-muted);
+}
+
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background-color: var(--border);
+}
+
+.btn-google {
+    justify-content: center;
+    gap: 10px;
+}
+
+.resend-box {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.resend-hint {
+    margin: 0 0 10px;
+    font-size: 0.83rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+    text-align: center;
 }
 
 /* ---------- Detect Page: Workspace Header & Panels ---------- */
